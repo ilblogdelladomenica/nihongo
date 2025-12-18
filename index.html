@@ -1,0 +1,705 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { BookOpen, GraduationCap, Table as TableIcon, CheckCircle2, XCircle, RotateCcw, ChevronLeft, ChevronRight, Eye, PenTool, PenLine, Flag } from 'lucide-react';
+
+const ADJECTIVES_DATA = [
+  {
+    meaning: "Bene (Good)",
+    base: "よい (いい)",
+    forms: {
+      pres_pos: { casual: "よい (いい)", polite: "よい (いい) です" },
+      pres_neg: { casual: "よくない", polite: "よくないです" },
+      past_pos: { casual: "よかった", polite: "よかったです" },
+      past_neg: { casual: "よくなかった", polite: "よくなかったです" }
+    }
+  },
+  {
+    meaning: "Buono / Delizioso",
+    base: "おいしい",
+    forms: {
+      pres_pos: { casual: "おいしい", polite: "おいしいです" },
+      pres_neg: { casual: "おいしくない", polite: "おいしくないです" },
+      past_pos: { casual: "おいしかった", polite: "おいしかったです" },
+      past_neg: { casual: "おいしくなかった", polite: "おいしくなかったです" }
+    }
+  },
+  {
+    meaning: "Divertente",
+    base: "たのしい",
+    forms: {
+      pres_pos: { casual: "たのしい", polite: "たのしいです" },
+      pres_neg: { casual: "たのしくない", polite: "たのしくないです" },
+      past_pos: { casual: "たのしかった", polite: "たのしかったです" },
+      past_neg: { casual: "たのしくなかった", polite: "たのしくなかったです" }
+    }
+  },
+  {
+    meaning: "Triste",
+    base: "かなしい",
+    forms: {
+      pres_pos: { casual: "かなしい", polite: "かなしいです" },
+      pres_neg: { casual: "かなしくない", polite: "かなしくないです" },
+      past_pos: { casual: "かなしかった", polite: "かなしかったです" },
+      past_neg: { casual: "かなしくなかった", polite: "かなしくなかったです" }
+    }
+  },
+  {
+    meaning: "Tanto / Molti",
+    base: "おおい",
+    forms: {
+      pres_pos: { casual: "おおい", polite: "おおいです" },
+      pres_neg: { casual: "おおくない", polite: "おおくないです" },
+      past_pos: { casual: "おおかった", polite: "おおかったです" },
+      past_neg: { casual: "おおくなかった", polite: "おおくなかったです" }
+    }
+  },
+  {
+    meaning: "Non esserci / Nulla",
+    base: "ない",
+    forms: {
+      pres_pos: { casual: "ない", polite: "ないです" },
+      pres_neg: { casual: "なくない", polite: "なくないです" },
+      past_pos: { casual: "なかった", polite: "なかったです" },
+      past_neg: { casual: "なくなかった", polite: "なくなかったです" }
+    }
+  },
+  {
+    meaning: "Pesante",
+    base: "おもい",
+    forms: {
+      pres_pos: { casual: "おもい", polite: "おもいです" },
+      pres_neg: { casual: "おもくない", polite: "おもくないです" },
+      past_pos: { casual: "おもかった", polite: "おもかったです" },
+      past_neg: { casual: "おもくなかった", polite: "おもくなかったです" }
+    }
+  },
+  {
+    meaning: "Leggero",
+    base: "かるい",
+    forms: {
+      pres_pos: { casual: "かるい", polite: "かるいです" },
+      pres_neg: { casual: "かるくない", polite: "かるくないです" },
+      past_pos: { casual: "かるかった", polite: "かるかったです" },
+      past_neg: { casual: "かるくなかった", polite: "かるくなかったです" }
+    }
+  },
+  {
+    meaning: "Caldo",
+    base: "あつい",
+    forms: {
+      pres_pos: { casual: "あつい", polite: "あついです" },
+      pres_neg: { casual: "あつくない", polite: "あつくないです" },
+      past_pos: { casual: "あつかった", polite: "あつかったです" },
+      past_neg: { casual: "あつくなかった", polite: "あつくなかったです" }
+    }
+  },
+  {
+    meaning: "Freddo",
+    base: "さむい",
+    forms: {
+      pres_pos: { casual: "さむい", polite: "さむいです" },
+      pres_neg: { casual: "さむくない", polite: "さむくないです" },
+      past_pos: { casual: "さむかった", polite: "さむかったです" },
+      past_neg: { casual: "さむくなかった", polite: "さむくなかったです" }
+    }
+  }
+];
+
+const FORM_LABELS = {
+  pres_pos: "Presente Affermativo",
+  pres_neg: "Presente Negativo",
+  past_pos: "Passato Affermativo",
+  past_neg: "Passato Negativo"
+};
+
+const MODE_LABELS = {
+  casual: "Piana (Infinito)",
+  polite: "Cortese (Desu)"
+};
+
+export default function App() {
+  const [view, setView] = useState('home'); 
+  const [quizState, setQuizState] = useState(null);
+  const [writingState, setWritingState] = useState(null);
+  // Nuovo stato per la modalità esperto
+  const [hardModeState, setHardModeState] = useState(null);
+  
+  const [cardIndex, setCardIndex] = useState(0);
+  const [isFlipped, setIsFlipped] = useState(false);
+  const writingInputRef = useRef(null);
+  const hardModeInputRef = useRef(null);
+
+  // --- Helpers ---
+  const getRandomQuestion = () => {
+    const adj = ADJECTIVES_DATA[Math.floor(Math.random() * ADJECTIVES_DATA.length)];
+    const formKeys = Object.keys(FORM_LABELS);
+    const modeKeys = Object.keys(MODE_LABELS);
+    const formKey = formKeys[Math.floor(Math.random() * formKeys.length)];
+    const modeKey = modeKeys[Math.floor(Math.random() * modeKeys.length)];
+    
+    return {
+      adjective: adj,
+      formKey,
+      modeKey,
+      correct: adj.forms[formKey][modeKey]
+    };
+  };
+
+  const generateQuestions = () => {
+    // Used for standard quiz and standard writing
+    const questions = [];
+    ADJECTIVES_DATA.forEach(adj => {
+      Object.keys(FORM_LABELS).forEach(formKey => {
+        Object.keys(MODE_LABELS).forEach(modeKey => {
+          questions.push({
+            adjective: adj,
+            formKey,
+            modeKey,
+            correct: adj.forms[formKey][modeKey]
+          });
+        });
+      });
+    });
+    return [...questions].sort(() => Math.random() - 0.5).slice(0, 10);
+  };
+
+  // --- Quiz Logic ---
+  const startQuiz = () => {
+    const shuffled = generateQuestions();
+    setQuizState({
+      questions: shuffled,
+      currentIndex: 0,
+      score: 0,
+      showResult: false,
+      selectedAnswer: null,
+      options: generateOptions(shuffled[0])
+    });
+    setView('quiz');
+  };
+
+  function generateOptions(question) {
+    const correct = question.correct;
+    const distractors = new Set();
+    while (distractors.size < 3) {
+      const randAdj = ADJECTIVES_DATA[Math.floor(Math.random() * ADJECTIVES_DATA.length)];
+      const randForm = Object.keys(FORM_LABELS)[Math.floor(Math.random() * 4)];
+      const randMode = Object.keys(MODE_LABELS)[Math.floor(Math.random() * 2)];
+      const val = randAdj.forms[randForm][randMode];
+      if (val !== correct) distractors.add(val);
+    }
+    return [correct, ...Array.from(distractors)].sort(() => Math.random() - 0.5);
+  }
+
+  const handleQuizAnswer = (answer) => {
+    if (quizState.selectedAnswer !== null) return;
+    const isCorrect = answer === quizState.questions[quizState.currentIndex].correct;
+    setQuizState(prev => ({
+      ...prev,
+      selectedAnswer: answer,
+      score: isCorrect ? prev.score + 1 : prev.score
+    }));
+    setTimeout(() => {
+      if (quizState.currentIndex < quizState.questions.length - 1) {
+        const nextIdx = quizState.currentIndex + 1;
+        setQuizState(prev => ({
+          ...prev,
+          currentIndex: nextIdx,
+          selectedAnswer: null,
+          options: generateOptions(prev.questions[nextIdx])
+        }));
+      } else {
+        setQuizState(prev => ({ ...prev, showResult: true }));
+      }
+    }, 1500);
+  };
+
+  // --- Standard Writing Logic (Fixed 10) ---
+  const startWriting = () => {
+    const shuffled = generateQuestions();
+    setWritingState({
+      questions: shuffled,
+      currentIndex: 0,
+      score: 0,
+      showResult: false,
+      currentInput: '',
+      isChecked: false,
+      isCorrect: false
+    });
+    setView('writing');
+    setTimeout(() => writingInputRef.current?.focus(), 100);
+  };
+
+  const handleCheckWriting = (e) => {
+    if (e) e.preventDefault();
+    if (writingState.isChecked) return;
+
+    const correct = writingState.questions[writingState.currentIndex].correct;
+    const normalizedInput = writingState.currentInput.trim();
+    const isCorrect = normalizedInput === correct || 
+                      (correct.includes('(') && normalizedInput === correct.split(' ')[0]) ||
+                      (correct.includes('(') && normalizedInput === correct.match(/\(([^)]+)\)/)?.[1]);
+
+    setWritingState(prev => ({
+      ...prev,
+      isChecked: true,
+      isCorrect: isCorrect,
+      score: isCorrect ? prev.score + 1 : prev.score
+    }));
+
+    setTimeout(() => {
+      if (writingState.currentIndex < writingState.questions.length - 1) {
+        const nextIdx = writingState.currentIndex + 1;
+        setWritingState(prev => ({
+          ...prev,
+          currentIndex: nextIdx,
+          currentInput: '',
+          isChecked: false,
+          isCorrect: false
+        }));
+        writingInputRef.current?.focus();
+      } else {
+        setWritingState(prev => ({ ...prev, showResult: true }));
+      }
+    }, 2000);
+  };
+
+  // --- HARD MODE / INFINITE Logic ---
+  const startHardMode = () => {
+    setHardModeState({
+      currentQuestion: getRandomQuestion(),
+      score: 0,
+      totalAnswered: 0,
+      showResult: false,
+      currentInput: '',
+      status: 'guessing', // 'guessing' | 'feedback'
+      isLastCorrect: false
+    });
+    setView('writing_hard');
+    setTimeout(() => hardModeInputRef.current?.focus(), 100);
+  };
+
+  const checkHardModeAnswer = (e) => {
+    if (e) e.preventDefault();
+    if (hardModeState.status === 'feedback') {
+      nextHardQuestion();
+      return;
+    }
+
+    const correct = hardModeState.currentQuestion.correct;
+    const normalizedInput = hardModeState.currentInput.trim();
+    const isCorrect = normalizedInput === correct || 
+                      (correct.includes('(') && normalizedInput === correct.split(' ')[0]) ||
+                      (correct.includes('(') && normalizedInput === correct.match(/\(([^)]+)\)/)?.[1]);
+
+    setHardModeState(prev => ({
+      ...prev,
+      status: 'feedback',
+      isLastCorrect: isCorrect,
+      score: isCorrect ? prev.score + 1 : prev.score,
+      totalAnswered: prev.totalAnswered + 1
+    }));
+    // Non avanza automaticamente, aspetta l'utente
+  };
+
+  const nextHardQuestion = () => {
+    setHardModeState(prev => ({
+      ...prev,
+      currentQuestion: getRandomQuestion(),
+      currentInput: '',
+      status: 'guessing',
+      isLastCorrect: false
+    }));
+    // Auto-focus sulla nuova domanda
+    setTimeout(() => hardModeInputRef.current?.focus(), 50);
+  };
+
+  const finishHardMode = () => {
+    setHardModeState(prev => ({ ...prev, showResult: true }));
+  };
+
+  // --- Flashcard Logic ---
+  const nextCard = () => {
+    setIsFlipped(false);
+    setCardIndex((prev) => (prev + 1) % ADJECTIVES_DATA.length);
+  };
+  const prevCard = () => {
+    setIsFlipped(false);
+    setCardIndex((prev) => (prev - 1 + ADJECTIVES_DATA.length) % ADJECTIVES_DATA.length);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-4 md:p-8">
+      <div className="max-w-4xl mx-auto">
+        
+        {/* Header */}
+        <header className="flex flex-col md:flex-row items-center justify-between mb-8 gap-4">
+          <div className="flex items-center gap-3 cursor-pointer" onClick={() => setView('home')}>
+            <div className="bg-red-500 p-2 rounded-lg text-white shadow-lg">
+              <GraduationCap size={32} />
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-800">Keiyoushi Master</h1>
+          </div>
+          
+          <nav className="flex bg-white shadow-sm border border-slate-200 rounded-full p-1 overflow-x-auto max-w-full no-scrollbar">
+            {[
+              { id: 'table', icon: <TableIcon size={16}/>, label: 'Tabella' },
+              { id: 'flashcards', icon: <BookOpen size={16}/>, label: 'Flashcards' },
+              { id: 'quiz', icon: <CheckCircle2 size={16}/>, label: 'Quiz' },
+              { id: 'writing', icon: <PenTool size={16}/>, label: 'Scrivi (Facile)' },
+              { id: 'writing_hard', icon: <PenLine size={16}/>, label: 'Scrivi (Esperto)' }
+            ].map(item => (
+              <button 
+                key={item.id}
+                onClick={() => {
+                  if (item.id === 'quiz') startQuiz();
+                  else if (item.id === 'writing') startWriting();
+                  else if (item.id === 'writing_hard') startHardMode();
+                  else setView(item.id);
+                  setIsFlipped(false);
+                }}
+                className={`px-4 py-2 rounded-full text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${view === item.id ? 'bg-slate-900 text-white' : 'hover:bg-slate-100'}`}
+              >
+                {item.icon} {item.label}
+              </button>
+            ))}
+          </nav>
+        </header>
+
+        <main className="transition-all duration-300">
+          
+          {/* HOME VIEW */}
+          {view === 'home' && (
+            <div className="text-center py-12 space-y-6">
+              <h2 className="text-4xl font-extrabold text-slate-800">Pronto per imparare?</h2>
+              <p className="text-lg text-slate-600 max-w-xl mx-auto">
+                Scegli una modalità per iniziare. La modalità "Esperto" è infinita e senza aiuti!
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 pt-8">
+                <div onClick={() => setView('table')} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all cursor-pointer group">
+                  <TableIcon className="mx-auto mb-3 text-blue-500 group-hover:scale-110 transition-transform" size={32} />
+                  <h3 className="font-bold text-sm mb-1">Tabella</h3>
+                </div>
+                <div onClick={() => setView('flashcards')} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all cursor-pointer group">
+                  <BookOpen className="mx-auto mb-3 text-emerald-500 group-hover:scale-110 transition-transform" size={32} />
+                  <h3 className="font-bold text-sm mb-1">Flashcards</h3>
+                </div>
+                <div onClick={startQuiz} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all cursor-pointer group">
+                  <CheckCircle2 className="mx-auto mb-3 text-orange-500 group-hover:scale-110 transition-transform" size={32} />
+                  <h3 className="font-bold text-sm mb-1">Quiz</h3>
+                </div>
+                <div onClick={startWriting} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all cursor-pointer group">
+                  <PenTool className="mx-auto mb-3 text-purple-500 group-hover:scale-110 transition-transform" size={32} />
+                  <h3 className="font-bold text-sm mb-1">Scrivi (Facile)</h3>
+                </div>
+                <div onClick={startHardMode} className="bg-slate-900 text-white p-4 rounded-2xl border border-slate-800 shadow-sm hover:shadow-md hover:bg-slate-800 transition-all cursor-pointer group">
+                  <PenLine className="mx-auto mb-3 text-yellow-400 group-hover:scale-110 transition-transform" size={32} />
+                  <h3 className="font-bold text-sm mb-1">Esperto</h3>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TABLE VIEW */}
+          {view === 'table' && (
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-900 text-white text-sm">
+                      <th className="p-4">Significato</th>
+                      <th className="p-4">Base</th>
+                      <th className="p-4">Presente (+)</th>
+                      <th className="p-4">Presente (-)</th>
+                      <th className="p-4">Passato (+)</th>
+                      <th className="p-4">Passato (-)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {ADJECTIVES_DATA.map((adj, idx) => (
+                      <React.Fragment key={idx}>
+                        <tr className="bg-slate-50">
+                          <td rowSpan="2" className="p-4 font-bold align-top text-blue-800 border-r">{adj.meaning}</td>
+                          <td rowSpan="2" className="p-4 font-japanese text-lg align-top border-r">{adj.base}</td>
+                          <td colSpan="4" className="p-1 text-[10px] text-slate-400 font-bold uppercase text-center bg-slate-50 border-b">Forme (Piana / Cortese)</td>
+                        </tr>
+                        <tr>
+                          {['pres_pos', 'pres_neg', 'past_pos', 'past_neg'].map(f => (
+                            <td key={f} className="p-4 text-slate-700 bg-white border-r last:border-r-0">
+                              <div className="text-sm font-medium">{adj.forms[f].casual}</div>
+                              <div className="text-xs text-slate-400 mt-1 italic">{adj.forms[f].polite}</div>
+                            </td>
+                          ))}
+                        </tr>
+                      </React.Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* FLASHCARDS VIEW */}
+          {view === 'flashcards' && (
+            <div className="max-w-md mx-auto py-8">
+              <div 
+                className={`relative w-full h-80 transition-all duration-500 [transform-style:preserve-3d] cursor-pointer ${isFlipped ? '[transform:rotateY(180deg)]' : ''}`}
+                onClick={() => setIsFlipped(!isFlipped)}
+              >
+                <div className="absolute inset-0 bg-white border-2 border-slate-200 rounded-3xl shadow-xl flex flex-col items-center justify-center p-8 [backface-visibility:hidden]">
+                  <span className="text-slate-400 text-sm font-bold uppercase tracking-widest mb-4">Significato</span>
+                  <div className="text-4xl font-bold text-slate-800 text-center">{ADJECTIVES_DATA[cardIndex].meaning}</div>
+                  <div className="mt-8 flex items-center text-slate-300 gap-2"><Eye size={20} /><span>Tocca per girare</span></div>
+                </div>
+                <div className="absolute inset-0 bg-slate-900 border-2 border-slate-800 rounded-3xl shadow-xl flex flex-col items-center justify-center p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]">
+                  <span className="text-slate-400 text-sm font-bold uppercase tracking-widest mb-4">In Giapponese</span>
+                  <div className="text-5xl font-bold text-white mb-2">{ADJECTIVES_DATA[cardIndex].base}</div>
+                  <div className="h-1 w-20 bg-red-500 rounded-full my-6"></div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between mt-8">
+                <button onClick={prevCard} className="p-4 rounded-full bg-white border border-slate-200 shadow-sm"><ChevronLeft size={24}/></button>
+                <span className="font-bold text-slate-400">{cardIndex + 1} / {ADJECTIVES_DATA.length}</span>
+                <button onClick={nextCard} className="p-4 rounded-full bg-white border border-slate-200 shadow-sm"><ChevronRight size={24}/></button>
+              </div>
+            </div>
+          )}
+
+          {/* QUIZ VIEW (Multiple Choice) */}
+          {view === 'quiz' && quizState && (
+            <div className="max-w-2xl mx-auto">
+              {!quizState.showResult ? (
+                <div className="space-y-6">
+                  <div className="flex justify-between items-end">
+                    <div>
+                      <h3 className="text-slate-500 font-bold uppercase text-xs tracking-widest mb-1">Domanda {quizState.currentIndex + 1} di 10</h3>
+                      <div className="text-2xl font-bold text-slate-800">{quizState.questions[quizState.currentIndex].adjective.meaning} ({quizState.questions[quizState.currentIndex].adjective.base})</div>
+                    </div>
+                    <div className="text-slate-400 font-mono text-xl">Score: {quizState.score}</div>
+                  </div>
+                  <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm">
+                    <p className="text-slate-600 mb-4 font-medium italic">
+                      {FORM_LABELS[quizState.questions[quizState.currentIndex].formKey]} - Forma {MODE_LABELS[quizState.questions[quizState.currentIndex].modeKey]}
+                    </p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {quizState.options.map((option, idx) => {
+                        const isCorrect = option === quizState.questions[quizState.currentIndex].correct;
+                        const isSelected = option === quizState.selectedAnswer;
+                        let btnClass = "p-4 text-left rounded-xl border-2 transition-all font-medium text-lg ";
+                        if (quizState.selectedAnswer === null) btnClass += "border-slate-100 hover:border-slate-300 hover:bg-slate-50";
+                        else if (isCorrect) btnClass += "border-emerald-500 bg-emerald-50 text-emerald-700";
+                        else if (isSelected) btnClass += "border-red-500 bg-red-50 text-red-700";
+                        else btnClass += "border-slate-100 opacity-50";
+
+                        return (
+                          <button key={idx} onClick={() => handleQuizAnswer(option)} disabled={quizState.selectedAnswer !== null} className={btnClass}>
+                            <div className="flex items-center justify-between">
+                              <span>{option}</span>
+                              {quizState.selectedAnswer !== null && isCorrect && <CheckCircle2 size={20}/>}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <ScoreSummary score={quizState.score} total={10} onRestart={startQuiz} />
+              )}
+            </div>
+          )}
+
+          {/* WRITING VIEW (Manual Input - Standard) */}
+          {view === 'writing' && writingState && (
+            <div className="max-w-2xl mx-auto">
+              {!writingState.showResult ? (
+                <div className="space-y-6">
+                  <div className="flex justify-between items-end">
+                    <div>
+                      <h3 className="text-slate-500 font-bold uppercase text-xs tracking-widest mb-1">Scrittura: Domanda {writingState.currentIndex + 1} di 10</h3>
+                      <div className="text-2xl font-bold text-slate-800">{writingState.questions[writingState.currentIndex].adjective.meaning} ({writingState.questions[writingState.currentIndex].adjective.base})</div>
+                    </div>
+                    <div className="text-slate-400 font-mono text-xl">Punti: {writingState.score}</div>
+                  </div>
+
+                  <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm">
+                    <div className="mb-6">
+                      <p className="text-slate-600 mb-2 font-medium">Scrivi la forma corretta:</p>
+                      <div className="flex flex-wrap gap-2 mb-6">
+                        <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">{FORM_LABELS[writingState.questions[writingState.currentIndex].formKey]}</span>
+                        <span className="bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">{MODE_LABELS[writingState.questions[writingState.currentIndex].modeKey]}</span>
+                      </div>
+
+                      <form onSubmit={handleCheckWriting} className="relative">
+                        <input
+                          ref={writingInputRef}
+                          type="text"
+                          autoFocus
+                          placeholder="Scrivi qui..."
+                          className={`w-full p-4 text-2xl font-japanese rounded-2xl border-2 transition-all outline-none ${
+                            writingState.isChecked 
+                              ? writingState.isCorrect ? 'border-emerald-500 bg-emerald-50' : 'border-red-500 bg-red-50'
+                              : 'border-slate-200 focus:border-slate-900 shadow-inner'
+                          }`}
+                          value={writingState.currentInput}
+                          onChange={(e) => setWritingState(prev => ({ ...prev, currentInput: e.target.value }))}
+                          disabled={writingState.isChecked}
+                        />
+                        <button 
+                          type="submit"
+                          disabled={writingState.isChecked || !writingState.currentInput.trim()}
+                          className="mt-4 w-full py-4 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 disabled:bg-slate-200 transition-colors"
+                        >
+                          Verifica (Invio)
+                        </button>
+                      </form>
+
+                      {writingState.isChecked && (
+                        <div className={`mt-6 p-4 rounded-xl flex items-center gap-3 ${writingState.isCorrect ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
+                          {writingState.isCorrect ? <CheckCircle2 /> : <XCircle />}
+                          <div>
+                            <p className="font-bold">{writingState.isCorrect ? 'Ottimo!' : 'Quasi!'}</p>
+                            {!writingState.isCorrect && <p>La risposta giusta era: <span className="font-japanese font-bold">{writingState.questions[writingState.currentIndex].correct}</span></p>}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                    <div className="bg-purple-500 h-full transition-all duration-300" style={{ width: `${(writingState.currentIndex + 1) * 10}%` }} />
+                  </div>
+                </div>
+              ) : (
+                <ScoreSummary score={writingState.score} total={10} onRestart={startWriting} />
+              )}
+            </div>
+          )}
+
+          {/* WRITING HARD MODE (Infinite) */}
+          {view === 'writing_hard' && hardModeState && (
+            <div className="max-w-2xl mx-auto">
+              {!hardModeState.showResult ? (
+                <div className="space-y-6">
+                  {/* Header Infinito */}
+                  <div className="flex justify-between items-center bg-slate-900 text-white p-4 rounded-2xl shadow-lg mb-6">
+                    <div className="flex items-center gap-3">
+                       <PenLine className="text-yellow-400" />
+                       <div className="text-sm font-bold uppercase tracking-widest">Modalità Infinita</div>
+                    </div>
+                    <button 
+                      onClick={finishHardMode}
+                      className="px-4 py-2 bg-red-500 hover:bg-red-600 rounded-lg text-xs font-bold transition-colors flex items-center gap-2"
+                    >
+                      <Flag size={14} /> CONCLUSIONE
+                    </button>
+                  </div>
+
+                  <div className="flex justify-between items-end px-2">
+                    <div>
+                      <h3 className="text-slate-500 font-bold uppercase text-xs tracking-widest mb-1">Domanda n. {hardModeState.totalAnswered + 1}</h3>
+                      <div className="text-4xl font-extrabold text-slate-800 flex items-center gap-2">
+                         {hardModeState.currentQuestion.adjective.meaning}
+                         {/* NOTA: Nessun base/hint qui! */}
+                      </div>
+                    </div>
+                    <div className="text-slate-400 font-mono text-xl text-right">
+                      <div>Score</div>
+                      <div className="font-bold text-slate-800">{hardModeState.score}</div>
+                    </div>
+                  </div>
+
+                  <div className={`bg-white p-8 rounded-3xl border-2 shadow-sm transition-colors ${
+                    hardModeState.status === 'feedback' 
+                      ? hardModeState.isLastCorrect ? 'border-emerald-500' : 'border-red-500'
+                      : 'border-slate-200'
+                  }`}>
+                    <div className="mb-6">
+                      <div className="flex flex-wrap gap-2 mb-6">
+                        <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">{FORM_LABELS[hardModeState.currentQuestion.formKey]}</span>
+                        <span className="bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">{MODE_LABELS[hardModeState.currentQuestion.modeKey]}</span>
+                      </div>
+
+                      <form onSubmit={checkHardModeAnswer} className="relative">
+                        <input
+                          ref={hardModeInputRef}
+                          type="text"
+                          autoFocus
+                          placeholder="Scrivi in giapponese..."
+                          className={`w-full p-4 text-2xl font-japanese rounded-2xl border-2 transition-all outline-none ${
+                            hardModeState.status === 'feedback'
+                              ? hardModeState.isLastCorrect ? 'border-emerald-500 bg-emerald-50' : 'border-red-500 bg-red-50'
+                              : 'border-slate-300 focus:border-slate-900 focus:ring-4 focus:ring-slate-100'
+                          }`}
+                          value={hardModeState.currentInput}
+                          onChange={(e) => setHardModeState(prev => ({ ...prev, currentInput: e.target.value }))}
+                          disabled={hardModeState.status === 'feedback'}
+                        />
+                        
+                        <button 
+                          type="submit"
+                          disabled={hardModeState.status === 'guessing' && !hardModeState.currentInput.trim()}
+                          className={`mt-4 w-full py-4 rounded-xl font-bold text-lg transition-all flex items-center justify-center gap-2 ${
+                            hardModeState.status === 'guessing' 
+                              ? 'bg-slate-900 text-white hover:bg-slate-800 disabled:bg-slate-200'
+                              : hardModeState.isLastCorrect 
+                                ? 'bg-emerald-500 text-white hover:bg-emerald-600 animate-pulse'
+                                : 'bg-red-500 text-white hover:bg-red-600'
+                          }`}
+                        >
+                          {hardModeState.status === 'guessing' ? 'Verifica' : 'Continua (Premi Invio)'}
+                          {hardModeState.status === 'feedback' && <ChevronRight />}
+                        </button>
+                      </form>
+
+                      {hardModeState.status === 'feedback' && (
+                        <div className="mt-6 animate-in fade-in slide-in-from-top-2 duration-300">
+                          {hardModeState.isLastCorrect ? (
+                             <div className="flex items-center gap-3 text-emerald-700">
+                               <CheckCircle2 size={32} />
+                               <span className="font-bold text-xl">Corretto!</span>
+                             </div>
+                          ) : (
+                             <div className="bg-red-50 p-4 rounded-xl border border-red-100">
+                               <div className="flex items-center gap-2 text-red-700 font-bold mb-2">
+                                 <XCircle size={24} /> Sbagliato
+                               </div>
+                               <div className="text-slate-600">
+                                 La risposta corretta era: 
+                                 <div className="font-japanese text-2xl font-bold text-slate-900 mt-1">
+                                   {hardModeState.currentQuestion.correct}
+                                 </div>
+                                 <div className="text-xs text-slate-400 mt-2">Aggettivo base: {hardModeState.currentQuestion.adjective.base}</div>
+                               </div>
+                             </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <ScoreSummary score={hardModeState.score} total={hardModeState.totalAnswered} onRestart={startHardMode} />
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function ScoreSummary({ score, total, onRestart }) {
+  const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
+  
+  return (
+    <div className="text-center py-12 space-y-8 bg-white rounded-3xl border border-slate-200 shadow-xl p-8">
+      <div>
+        <div className="inline-block p-4 bg-yellow-100 text-yellow-600 rounded-full mb-4"><GraduationCap size={64} /></div>
+        <h2 className="text-4xl font-black text-slate-800">Sessione Finita!</h2>
+        <p className="text-slate-500 mt-2 text-lg">Hai risposto correttamente a {score} su {total} domande.</p>
+      </div>
+      <div className="text-6xl font-black text-slate-900">{percentage}%</div>
+      <button onClick={onRestart} className="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold text-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-3">
+        <RotateCcw /> Riprova
+      </button>
+    </div>
+  );
+}
